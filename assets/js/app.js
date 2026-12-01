@@ -80,8 +80,11 @@ function cacheEls() {
     'apiBase', 'apiModel', 'apiModelList', 'llmProviders', 'llmNote', 'clock', 'sessionChip', 'sessionLabel',
     'statusSource', 'statusBars', 'statusMsg', 'toast', 'chartPanel', 'symRestore',
     'decisionBtn', 'decisionModal', 'decTitle', 'decMeta', 'decScore', 'decAction', 'decThesis',
-    'decPosition', 'decConf', 'decSource', 'decLevels', 'decTrend', 'decRisks', 'decCatalysts',
-    'decChecklist', 'decLimits', 'decClose', 'decAI', 'decCopy', 'decDownload'
+    'decBadge', 'decTime', 'decNoPos', 'decHasPos', 'decPosition', 'decConf', 'decSource',
+    'decLevels', 'decInvalidation', 'decTrend', 'decVolMeaning', 'decChip', 'decChipNote',
+    'decPhase', 'decWatch', 'decRisks', 'decCatalysts', 'decGuardrailSec', 'decGuardrail',
+    'decPlan', 'decChecklist', 'decBars', 'decAttrFoot', 'decCoverage', 'decOutlook', 'decLimits',
+    'decClose', 'decAI', 'decCopy', 'decDownload'
   ];
   for (const id of ids) el[id] = document.getElementById(id);
   el.sessionChip = document.getElementById('sessionChip');
@@ -770,24 +773,36 @@ function renderDecision() {
   el.decScore.style.color = toneColor;
   el.decAction.textContent = dec.action;
   el.decAction.className = 'dec-action is-' + dec.tone;
+
+  /* 信号徽记 + 时效 */
+  el.decBadge.textContent = dec.core.signalLabel;
+  el.decBadge.className = 'dec-badge is-' + dec.core.signalType;
+  el.decTime.textContent = `${dec.core.timeSensitivity} · ${dec.core.timeReason}`;
+
   el.decThesis.textContent = dec.thesis;
-  el.decPosition.textContent = dec.positionText;
+  el.decNoPos.textContent = dec.core.positionAdvice.noPosition;
+  el.decHasPos.textContent = dec.core.positionAdvice.hasPosition;
+  el.decPosition.textContent = dec.plan.position.suggestion;
   el.decConf.textContent = `${dec.confidence}% · ${dec.confidenceLabel}`;
   el.decSource.textContent = dec.sourceLabel || '本地规则';
 
+  /* ---- 关键点位 ---- */
   const L = dec.levels;
   const levels = [
     ['理想买入', L.buy == null ? '暂无（趋势未修复）' : px(L.buy), L.buy != null],
     ['次优买入', px(L.buy2), false],
-    [dec.bearish ? '破位离场' : '止损', px(L.stop), false],
-    [dec.bearish ? '反抽压力' : '目标', px(L.target), false],
+    [dec.bearish ? '破位离场' : '止损', `${px(L.stop)} · 风险 ${L.stopRiskPct.toFixed(1)}%`, false],
+    [dec.bearish ? '反抽压力' : '目标', `${px(L.target)} · ${L.upsidePct >= 0 ? '+' : ''}${L.upsidePct.toFixed(1)}%`, false],
     ['支撑 / 压力', `${px(L.support)} / ${px(L.resistance)}`, false],
-    ['盈亏比', L.rr > 0 ? '1 : ' + L.rr.toFixed(1) : '—', false]
+    ['60 日支撑 / 压力', `${px(L.support60)} / ${px(L.resistance60)}`, false],
+    ['盈亏比 / ATR', `${L.rr > 0 ? '1 : ' + L.rr.toFixed(1) : '—'} · ${px(L.atr)}`, false]
   ];
   el.decLevels.innerHTML = levels.map(([k, v, up]) => `
     <div><dt>${k}</dt><dd class="${up ? 'is-up' : ''}">${escapeHtml(v)}</dd></div>
   `).join('');
+  el.decInvalidation.innerHTML = `<b>失效条件</b>${escapeHtml(dec.invalidation || '—')}`;
 
+  /* ---- 趋势与量能 ---- */
   const T = dec.trend;
   const trend = [
     ['均线排列', T.label],
@@ -795,8 +810,9 @@ function renderDecision() {
     ['MA60', T.ma60 == null ? '—' : px(T.ma60)],
     ['MA20 乖离', `${T.bias20.toFixed(2)}%`],
     ['MACD', `${T.macd}${T.dif == null ? '' : ' · DIF ' + px(T.dif)}`],
-    ['量比', `${dec.volume.ratio.toFixed(2)}×`],
+    ['量比', `${dec.volume.ratio.toFixed(2)}× · ${dec.volume.status}`],
     ['ATR / 波动分位', `${dec.volume.atrPct.toFixed(2)}% · ${dec.volume.atrRank.toFixed(0)}%`],
+    ['区间位置', `${T.rangePos.toFixed(0)}%（20 日）`],
     ['距 120 日高点', `${T.drawdown.toFixed(1)}%`]
   ];
   if (dec.bestStrategy) {
@@ -805,7 +821,33 @@ function renderDecision() {
   el.decTrend.innerHTML = trend.map(([k, v]) => `
     <div><dt>${k}</dt><dd>${escapeHtml(v)}</dd></div>
   `).join('');
+  el.decVolMeaning.innerHTML = `<b>量能含义</b>${escapeHtml(dec.volume.meaning)}`;
 
+  /* ---- 筹码结构 ---- */
+  if (dec.chip) {
+    el.decChip.innerHTML = [
+      ['获利盘比例', `约 ${dec.chip.profitRatio.toFixed(0)}%`],
+      ['平均成本', `${px(dec.chip.avgCost)}（${dec.chip.againstPrice >= 0 ? '+' : ''}${dec.chip.againstPrice.toFixed(1)}%）`],
+      ['成本集中度', `${dec.chip.concentration.toFixed(1)}%`],
+      ['筹码健康度', dec.chip.health]
+    ].map(([k, v]) => `<div><dt>${k}</dt><dd>${escapeHtml(v)}</dd></div>`).join('');
+    el.decChipNote.innerHTML = `<b>解读</b>${escapeHtml(dec.chip.note)}`;
+  } else {
+    el.decChip.innerHTML = '<div><dt>数据</dt><dd>不足 20 根，未计算</dd></div>';
+    el.decChipNote.textContent = '';
+  }
+
+  /* ---- 阶段决策 ---- */
+  const P = dec.phase;
+  el.decPhase.innerHTML = [
+    ['当前阶段', P.label],
+    ['动作窗口', P.actionWindow],
+    ['立即动作', P.immediate],
+    ['下次检查', P.nextCheck]
+  ].map(([k, v]) => `<div><dt>${k}</dt><dd>${escapeHtml(v)}</dd></div>`).join('');
+  el.decWatch.innerHTML = P.watch.map(w => `<li>${escapeHtml(w)}</li>`).join('');
+
+  /* ---- 风险 / 催化 ---- */
   el.decRisks.innerHTML = dec.risks.map(r => `
     <li class="lv-${r.level}">${escapeHtml(r.text)}</li>
   `).join('');
@@ -814,11 +856,58 @@ function renderDecision() {
     <li>${escapeHtml(c.text)}${c.source ? `<span class="dec-src">${escapeHtml(c.source)}</span>` : ''}</li>
   `).join('');
 
-  el.decChecklist.innerHTML = dec.checklist.map(c => {
-    const cls = c.pass === true ? 'is-pass' : c.pass === null ? 'is-warn' : 'is-fail';
-    const mk = c.pass === true ? '✓' : c.pass === null ? '!' : '✗';
-    return `<li class="${cls}"><span class="mk">${mk}</span><span>${escapeHtml(c.item)}</span><span class="note">${escapeHtml(c.note)}</span></li>`;
+  /* ---- 纪律校验 ---- */
+  if (dec.guardrail) {
+    el.decGuardrailSec.hidden = false;
+    el.decGuardrail.textContent = dec.guardrail;
+  } else {
+    el.decGuardrailSec.hidden = true;
+  }
+
+  /* ---- 作战计划 ---- */
+  const plan = dec.plan;
+  el.decPlan.innerHTML = `
+    <div class="dp-row"><span class="dp-k">仓位</span><span class="dp-v">${escapeHtml(plan.position.suggestion)}</span></div>
+    <div class="dp-row"><span class="dp-k">建仓</span><span class="dp-v">${escapeHtml(plan.position.entryPlan)}</span></div>
+    <div class="dp-row"><span class="dp-k">风控</span><span class="dp-v">${escapeHtml(plan.position.riskControl)}</span></div>
+  `;
+
+  /* ---- 执行清单（分组） ---- */
+  const groups = ['结构', '位置', '量价', '纪律'];
+  el.decChecklist.innerHTML = groups.map(g => {
+    const items = dec.checklist.filter(c => c.group === g);
+    if (!items.length) return '';
+    const lis = items.map(c => {
+      const cls = c.pass === true ? 'is-pass' : c.pass === null ? 'is-warn' : 'is-fail';
+      const mk = c.pass === true ? '✓' : c.pass === null ? '!' : '✗';
+      return `<li class="${cls}"><span class="mk">${mk}</span><span>${escapeHtml(c.item)}</span><span class="note">${escapeHtml(c.note)}</span></li>`;
+    }).join('');
+    return `<div class="dcg"><h4>${g}</h4><ul class="dec-check">${lis}</ul></div>`;
   }).join('');
+
+  /* ---- 信号归因 ---- */
+  const A = dec.attribution;
+  el.decBars.innerHTML = A.factors.map(f => `
+    <div class="dbar">
+      <span class="dbar-name">${escapeHtml(f.name)}</span>
+      <span class="dbar-track"><i style="width:${Math.max(2, Math.min(100, f.score))}%"></i></span>
+      <span class="dbar-val">${f.score}</span>
+    </div>
+  `).join('');
+  el.decAttrFoot.innerHTML = `
+    <span class="attr-up">看多 ${escapeHtml(A.strongestBullish)}</span>
+    <span class="attr-down">看空 ${escapeHtml(A.strongestBearish)}</span>
+  `;
+  el.decCoverage.innerHTML = A.coverage.map(c => {
+    const tag = c.status === 'full' ? '已接入' : c.status === 'sample' ? '仅样本' : '未接入';
+    return `<span class="cov is-${c.status}" title="${escapeHtml(c.note)}"><b>${escapeHtml(c.name)}</b>${tag}</span>`;
+  }).join('');
+
+  /* ---- 展望 ---- */
+  el.decOutlook.innerHTML = [
+    ['1–3 日', dec.outlook.shortTerm],
+    ['1–2 周', dec.outlook.mediumTerm]
+  ].map(([k, v]) => `<div><dt>${k}</dt><dd>${escapeHtml(v)}</dd></div>`).join('');
 
   el.decLimits.innerHTML = dec.limits.map(t => `<li>${escapeHtml(t)}</li>`).join('');
 
@@ -835,9 +924,17 @@ async function deepenDecision() {
   try {
     const out = await AI.deepenDecision(currentDecision);
     if (out.thesis) currentDecision.thesis = out.thesis;
+    if (out.summary) currentDecision.summary = out.summary;
     if (out.risks.length) currentDecision.risks = out.risks.map(text => ({ level: 'mid', text }));
     if (out.catalysts.length) currentDecision.catalysts = out.catalysts.map(text => ({ text, source: '' }));
-    if (out.plan) currentDecision.positionText = out.plan;
+    if (out.plan) {
+      currentDecision.positionText = out.plan;
+      currentDecision.plan.position.suggestion = out.plan;
+    }
+    if (out.noPosition) currentDecision.core.positionAdvice.noPosition = out.noPosition;
+    if (out.hasPosition) currentDecision.core.positionAdvice.hasPosition = out.hasPosition;
+    if (out.invalidation) currentDecision.invalidation = out.invalidation;
+    if (out.watch.length) currentDecision.phase.watch = out.watch;
     currentDecision.confidence = out.confidence || currentDecision.confidence;
     currentDecision.confidenceLabel = currentDecision.confidence >= 68 ? '中高' : currentDecision.confidence >= 50 ? '中等' : '偏低';
     currentDecision.sourceLabel = out.source;

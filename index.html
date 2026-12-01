@@ -7,7 +7,7 @@
 <meta name="description" content="QUANT DESK — A股量化研究工作台：真实日线、可复现回测、信号引擎与可选 AI 策略设计。">
 <title>QUANT DESK · A股量化研究工作台</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230A0A09'/%3E%3Cpath d='M8 20v-6M8 24v-2M14 22V12M14 26v-3M20 18V8M20 24v-4M26 16v-4M26 20v-2' stroke='%23F7E03C' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css?v=1.3.1">
+<link rel="stylesheet" href="assets/style.css?v=1.4.0">
 </head>
 <body>
 
@@ -300,6 +300,11 @@
     </header>
 
     <div class="dec-body">
+      <div class="dec-signal">
+        <span class="dec-badge" id="decBadge">—</span>
+        <span class="dec-time" id="decTime">—</span>
+      </div>
+
       <p class="dec-thesis" id="decThesis">—</p>
       <div class="dec-strip">
         <span>仓位建议 <b id="decPosition">—</b></span>
@@ -307,14 +312,37 @@
         <span>结论来源 <b id="decSource">本地规则</b></span>
       </div>
 
+      <div class="dec-advice">
+        <div class="dec-advice-col">
+          <h4><i class="dec-dot"></i>空仓者</h4>
+          <p id="decNoPos">—</p>
+        </div>
+        <div class="dec-advice-col">
+          <h4><i class="dec-dot"></i>持仓者</h4>
+          <p id="decHasPos">—</p>
+        </div>
+      </div>
+
       <div class="dec-grid">
         <section class="dec-sec">
           <h3>关键点位</h3>
           <dl class="dec-levels" id="decLevels"></dl>
+          <p class="dec-note-line" id="decInvalidation"></p>
         </section>
         <section class="dec-sec">
           <h3>趋势与量能</h3>
           <dl class="dec-kv" id="decTrend"></dl>
+          <p class="dec-note-line" id="decVolMeaning"></p>
+        </section>
+        <section class="dec-sec">
+          <h3>筹码结构 · 日线近似</h3>
+          <dl class="dec-kv" id="decChip"></dl>
+          <p class="dec-note-line" id="decChipNote"></p>
+        </section>
+        <section class="dec-sec">
+          <h3>阶段决策</h3>
+          <dl class="dec-kv dec-kv--stack" id="decPhase"></dl>
+          <ul class="dec-list dec-list--tight" id="decWatch"></ul>
         </section>
         <section class="dec-sec">
           <h3>风险警报</h3>
@@ -324,9 +352,27 @@
           <h3>催化与观察</h3>
           <ul class="dec-list dec-list--catalyst" id="decCatalysts"></ul>
         </section>
+        <section class="dec-sec dec-sec--wide" id="decGuardrailSec" hidden>
+          <h3>纪律校验</h3>
+          <p class="dec-guardrail" id="decGuardrail"></p>
+        </section>
+        <section class="dec-sec dec-sec--wide">
+          <h3>作战计划</h3>
+          <div class="dec-plan" id="decPlan"></div>
+        </section>
         <section class="dec-sec dec-sec--wide">
           <h3>执行清单</h3>
-          <ul class="dec-check" id="decChecklist"></ul>
+          <div class="dec-check-groups" id="decChecklist"></div>
+        </section>
+        <section class="dec-sec dec-sec--wide">
+          <h3>信号归因</h3>
+          <div class="dec-bars" id="decBars"></div>
+          <div class="dec-attr-foot" id="decAttrFoot"></div>
+          <div class="dec-coverage" id="decCoverage"></div>
+        </section>
+        <section class="dec-sec dec-sec--wide">
+          <h3>展望</h3>
+          <dl class="dec-kv dec-kv--stack" id="decOutlook"></dl>
         </section>
         <section class="dec-sec dec-sec--wide dec-sec--limits">
           <h3>数据边界</h3>
@@ -479,16 +525,16 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="assets/js/util.js?v=1.3.1"></script>
-<script src="assets/js/indicators.js?v=1.3.1"></script>
-<script src="assets/js/data.js?v=1.3.1"></script>
-<script src="assets/js/engine.js?v=1.3.1"></script>
-<script src="assets/js/chart.js?v=1.3.1"></script>
-<script src="assets/js/providers.js?v=1.3.1"></script>
-<script src="assets/js/ai.js?v=1.3.1"></script>
-<script src="assets/js/events.js?v=1.3.1"></script>
-<script src="assets/js/decision.js?v=1.3.1"></script>
-<script src="assets/js/chat.js?v=1.3.1"></script>
-<script src="assets/js/app.js?v=1.3.1"></script>
+<script src="assets/js/util.js?v=1.4.0"></script>
+<script src="assets/js/indicators.js?v=1.4.0"></script>
+<script src="assets/js/data.js?v=1.4.0"></script>
+<script src="assets/js/engine.js?v=1.4.0"></script>
+<script src="assets/js/chart.js?v=1.4.0"></script>
+<script src="assets/js/providers.js?v=1.4.0"></script>
+<script src="assets/js/ai.js?v=1.4.0"></script>
+<script src="assets/js/events.js?v=1.4.0"></script>
+<script src="assets/js/decision.js?v=1.4.0"></script>
+<script src="assets/js/chat.js?v=1.4.0"></script>
+<script src="assets/js/app.js?v=1.4.0"></script>
 </body>
 </html>

@@ -533,47 +533,72 @@ ${brief || '无额外要求，按市场状态选择最匹配的模板与参数�
       market: dec.symbol.market.toUpperCase(),
       date: dec.date,
       price: dec.price,
+      chg: dec.chg,
       score: dec.score,
       action: dec.action,
+      signal: dec.core.signalLabel,
+      timeSensitivity: dec.core.timeSensitivity,
       confidence: dec.confidence,
       levels: dec.levels,
       trend: dec.trend,
       volume: dec.volume,
-      position: dec.positionText,
+      chip: dec.chip ? {
+        profitRatio: Math.round(dec.chip.profitRatio),
+        avgCost: Math.round(dec.chip.avgCost * 100) / 100,
+        concentration: Math.round(dec.chip.concentration * 10) / 10,
+        health: dec.chip.health
+      } : null,
+      position: dec.plan.position.suggestion,
+      entryPlan: dec.plan.position.entryPlan,
+      riskControl: dec.plan.position.riskControl,
+      noPosition: dec.core.positionAdvice.noPosition,
+      hasPosition: dec.core.positionAdvice.hasPosition,
+      invalidation: dec.invalidation,
+      guardrail: dec.guardrail,
+      phase: { label: dec.phase.label, window: dec.phase.actionWindow, immediate: dec.phase.immediate },
+      sentiment: { score: dec.intelligence.sentimentScore, label: dec.intelligence.sentimentLabel, note: dec.intelligence.note },
+      factors: dec.attribution.factors,
       localRisks: dec.risks.map(r => r.text),
       localCatalysts: dec.catalysts.map(c => c.text),
-      checklist: dec.checklist.map(c => ({ item: c.item, note: c.note, pass: c.pass }))
+      checklist: dec.checklist.map(c => ({ group: c.group, item: c.item, note: c.note, pass: c.pass }))
     };
 
-    const prompt = `你是严谨的 A 股交易研究员。下面是一份已经由规则引擎计算好的决策卡，包含评分、点位、趋势、量能与风险。
+    const prompt = `你是严谨的 A 股交易研究员。下面是一份已经由规则引擎计算好的决策仪表盘，包含评分、点位、筹码、量价与执行清单。
 
 【已计算事实】
 ${JSON.stringify(facts, null, 2)}
 
-请在这个事实基础上深化表述，要求：
-1. 不得修改任何价格、评分、仓位与点位，不得自行编造新的价位；
-2. 不得编造新闻、财报、政策或资金数据（你没有实时新闻源）；
-3. 风险与催化要具体到技术结构和量价关系，不写空话；
-4. 语言克制，不喊单，不用"必涨/稳赚"这类表述。
+请在事实基础上深化表述，要求：
+1. 不得修改任何价格、评分、仓位与点位，不得自行编造新的价位或百分比；
+2. 不得编造新闻、财报、政策或资金数据（你没有实时新闻源，消息面只有演示样本）；
+3. 风险与催化要具体到技术结构、量价与筹码关系，不写空话；
+4. 空仓者与持仓者要给不同动作，且与上面「仓位/建仓/风控」口径一致；
+5. 失效条件必须写清「跌破/站上哪个价位、逻辑就作废」；
+6. 语言克制，不喊单，不用"必涨/稳赚"这类表述。
 
 只输出 JSON，不要 markdown：
-{"thesis":"一句话结论，80字内","risks":["风险1","风险2","风险3"],"catalysts":["观察点1","观察点2"],"plan":"执行计划，80字内","confidence":0到100整数}`;
+{"thesis":"一句话结论，80字内","summary":"100字内综合摘要","risks":["风险1","风险2","风险3"],"catalysts":["观察点1","观察点2"],"plan":"仓位一句话，60字内","noPosition":"空仓者动作，80字内","hasPosition":"持仓者动作，80字内","invalidation":"失效条件，80字内","watch":["盘中观察条件1","盘中观察条件2"],"confidence":0到100整数}`;
 
     const content = await this.chat([{ role: 'user', content: prompt }], {
-      temperature: 0.35, maxTokens: 900, json: true
+      temperature: 0.35, maxTokens: 1200, json: true
     });
     const parsed = extractJSON(content);
     if (!parsed) throw new Error('模型未返回可解析的 JSON');
 
     const arr = (v, max) => Array.isArray(v)
-      ? v.filter(x => typeof x === 'string' && x.trim()).slice(0, max).map(x => x.slice(0, 110))
+      ? v.filter(x => typeof x === 'string' && x.trim()).slice(0, max).map(x => x.slice(0, 160))
       : [];
 
     return {
       thesis: typeof parsed.thesis === 'string' ? parsed.thesis.slice(0, 180) : '',
+      summary: typeof parsed.summary === 'string' ? parsed.summary.slice(0, 220) : '',
       risks: arr(parsed.risks, 5),
       catalysts: arr(parsed.catalysts, 4),
       plan: typeof parsed.plan === 'string' ? parsed.plan.slice(0, 180) : '',
+      noPosition: typeof parsed.noPosition === 'string' ? parsed.noPosition.slice(0, 220) : '',
+      hasPosition: typeof parsed.hasPosition === 'string' ? parsed.hasPosition.slice(0, 220) : '',
+      invalidation: typeof parsed.invalidation === 'string' ? parsed.invalidation.slice(0, 220) : '',
+      watch: arr(parsed.watch, 4),
       confidence: clamp(Math.round(+parsed.confidence || dec.confidence), 0, 100),
       source: this.provider().short + ' 深化'
     };
